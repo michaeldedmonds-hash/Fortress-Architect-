@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fortress Architect v2</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#0f172a;color:white;text-align:center}
+h1{margin:10px 0 4px;font-size:28px}
+#status{margin:8px auto;padding:10px;max-width:620px;background:#111827;border:1px solid #334155;border-radius:12px;color:#fde68a;font-weight:bold}
+#stats,#tools{display:flex;justify-content:center;flex-wrap:wrap;gap:7px;margin:8px}
+.stat{background:#1e293b;border:1px solid #475569;border-radius:10px;padding:7px 10px;font-size:14px}
+button{border:0;border-radius:10px;padding:9px 10px;font-weight:bold;background:#e5e7eb;color:#111827}
+button.active{background:#facc15}
+button.attack{background:#dc2626;color:white}
+button.reset{background:#2563eb;color:white}
+#mapBox{display:flex;justify-content:center;padding:8px;overflow:auto}
+#grid{display:grid;grid-template-columns:repeat(18,20px);gap:2px;background:#020617;padding:8px;border-radius:14px;border:2px solid #475569}
+.cell{width:20px;height:20px;background:#22c55e;border:1px solid #14532d;border-radius:4px}
+.wall{background:#6b7280;border-color:#374151}
+.tower{background:#2563eb;border-color:#1e3a8a}
+.gate{background:#7c3aed;border-color:#581c87}
+.trap{background:#111827;border-color:#000}
+.moat{background:#0891b2;border-color:#155e75}
+.keep{background:#facc15;border-color:#a16207}
+.enemy{background:#ef4444!important;border-color:#7f1d1d!important}
+.goldmine{background:#f59e0b;border-color:#92400e}
+.farm{background:#84cc16;border-color:#365314}
+.shot{box-shadow:0 0 12px 4px white}
+#help{max-width:620px;margin:8px auto 20px;padding:10px;background:#111827;border:1px solid #334155;border-radius:12px;text-align:left;font-size:13px;line-height:1.45}
+@media(max-width:430px){#grid{grid-template-columns:repeat(18,18px)}.cell{width:18px;height:18px}button{font-size:12px;padding:8px}h1{font-size:24px}}
+</style>
+</head>
+<body>
+<h1>🏰 Fortress Architect v2</h1>
+<div id="status">Build a kill zone. Survive the siege.</div>
+<div id="stats">
+<div class="stat">💰 Gold: <span id="gold">180</span></div>
+<div class="stat">❤️ Keep: <span id="hp">150</span></div>
+<div class="stat">⚔️ Wave: <span id="wave">1</span></div>
+<div class="stat">⭐ Score: <span id="score">0</span></div>
+</div>
+<div id="tools">
+<button id="wall">Wall $5</button>
+<button id="tower">Tower $20</button>
+<button id="gate">Gate $8</button>
+<button id="trap">Trap $12</button>
+<button id="moat">Moat $10</button>
+<button id="goldmine">Gold Mine $35</button>
+<button id="farm">Farm $25</button>
+<button id="erase">Erase</button>
+<button id="attack" class="attack">⚔️ Start Wave</button>
+<button id="reset" class="reset">Reset</button>
+</div>
+<div id="mapBox"><div id="grid"></div></div>
+<div id="help">
+<strong>Strategy:</strong> Walls block. Gates let enemies pass. Moats slow enemies. Towers shoot enemies up to 2 squares away. Traps explode once. Gold mines and farms give bonus gold after waves. Enemies attack from multiple edges and get stronger each wave.
+</div>
+<script>
+const size=18, keepIndex=171;
+const grid=document.getElementById("grid");
+const goldEl=document.getElementById("gold"), hpEl=document.getElementById("hp"), waveEl=document.getElementById("wave"), scoreEl=document.getElementById("score"), statusEl=document.getElementById("status");
+let cells=[], tool="wall", gold=180, hp=150, wave=1, score=0, running=false;
+const costs={wall:5,tower:20,gate:8,trap:12,moat:10,goldmine:35,farm:25,erase:0};
+const toolIds=["wall","tower","gate","trap","moat","goldmine","farm","erase"];
+const buttons={}; toolIds.forEach(id=>buttons[id]=document.getElementById(id));
+function status(t){statusEl.textContent=t}
+function update(){goldEl.textContent=gold;hpEl.textContent=hp;waveEl.textContent=wave;scoreEl.textContent=score}
+function selectTool(t){tool=t;Object.values(buttons).forEach(b=>b.classList.remove("active"));buttons[t].classList.add("active");status("Selected: "+buttons[t].textContent)}
+function makeGrid(){grid.innerHTML="";cells=[];for(let i=0;i<size*size;i++){const c=document.createElement("div");c.className="cell";c.dataset.type="grass";if(i===keepIndex){c.classList.add("keep");c.dataset.type="keep"}c.addEventListener("click",()=>build(i));c.addEventListener("touchstart",e=>{e.preventDefault();build(i)},{passive:false});grid.appendChild(c);cells.push(c)}}
+function setType(i,t){cells[i].className="cell";cells[i].dataset.type=t;if(t!=="grass")cells[i].classList.add(t)}
+function build(i){if(running||i===keepIndex)return;let cur=cells[i].dataset.type;if(tool==="erase"){setType(i,"grass");status("Cleared square.");return}if(cur!=="grass"){status("Erase first.");return}if(gold<costs[tool]){status("Not enough gold.");return}gold-=costs[tool];setType(i,tool);update()}
+function neighbors(i){let r=Math.floor(i/size),c=i%size,a=[];if(r>0)a.push(i-size);if(r<size-1)a.push(i+size);if(c>0)a.push(i-1);if(c<size-1)a.push(i+1);return a}
+function blocked(i){return cells[i].dataset.type==="wall"}
+function findPath(start,goal){let q=[start],seen=new Set([start]),came={};while(q.length){let cur=q.shift();if(cur===goal){let p=[],n=cur;while(n!==undefined){p.unshift(n);n=came[n]}return p}for(let nx of neighbors(cur)){if(!seen.has(nx)&&!blocked(nx)){seen.add(nx);came[nx]=cur;q.push(nx)}}}return null}
+function starts(){let s=[];for(let i=0;i<size;i++){s.push(i);s.push(size*(size-1)+i)}for(let r=0;r<size;r++){s.push(r*size);s.push(r*size+size-1)}return [...new Set(s)]}
+function bestPath(){let best=null;for(let s of starts()){let p=findPath(s,keepIndex);if(p&&(!best||p.length<best.length))best=p}return best}
+function dist(a,b){let ar=Math.floor(a/size),ac=a%size,br=Math.floor(b/size),bc=b%size;return Math.abs(ar-br)+Math.abs(ac-bc)}
+function towerNear(i){return cells.some((c,idx)=>c.dataset.type==="tower"&&dist(i,idx)<=2)}
+function clearEnemies(){cells.forEach(c=>c.classList.remove("enemy","shot"))}
+function economy(){let mines=cells.filter(c=>c.dataset.type==="goldmine").length;let farms=cells.filter(c=>c.dataset.type==="farm").length;gold+=25+wave*5+mines*12+farms*7}
+function sleep(ms){return new Promise(r=>setTimeout(r,ms))}
+async function startWave(){if(running)return;if(hp<=0){status("Game over. Reset to rebuild.");return}running=true;let enemyCount=4+wave*3;status("Wave "+wave+" incoming: "+enemyCount+" enemies.");for(let e=1;e<=enemyCount;e++){let p=bestPath();if(!p){score+=25;gold+=8;status("Enemy blocked by fortress walls.");update();await sleep(300);continue}let result=await runEnemy(p,e,enemyCount);if(result==="dead"){score+=10;gold+=5}else{hp-=10+Math.floor(wave/2);if(hp<0)hp=0;score=Math.max(0,score-5)}update();if(hp<=0){status("The keep has fallen. Final score: "+score);running=false;return}await sleep(120)}wave++;economy();status("Wave survived. Upgrade your defenses!");update();running=false}
+function runEnemy(path,num,total){return new Promise(resolve=>{let step=0;function move(){clearEnemies();if(step>=path.length){resolve("breach");return}let i=path[step], t=cells[i].dataset.type;cells[i].classList.add("enemy");if(t==="trap"){setType(i,"grass");status("Enemy "+num+"/"+total+" hit a trap!");resolve("dead");return}if(towerNear(i)){cells[i].classList.add("shot");status("Watchtower killed enemy "+num+"/"+total+"!");resolve("dead");return}if(i===keepIndex){status("Enemy "+num+"/"+total+" breached the keep!");resolve("breach");return}step++;setTimeout(move,t==="moat"?420:150)}move()})}
+function reset(){gold=180;hp=150;wave=1;score=0;running=false;makeGrid();update();selectTool("wall");status("Build a kill zone. Survive the siege.")}
+toolIds.forEach(id=>buttons[id].addEventListener("click",()=>selectTool(id)));
+document.getElementById("attack").addEventListener("click",startWave);
+document.getElementById("reset").addEventListener("click",reset);
+reset();
+</script>
+</body>
+</html>
